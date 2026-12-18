@@ -1,0 +1,25 @@
+{
+  "name": "Receh — Keuangan Suami Istri",
+  "short_name": "Receh",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2C1F33",
+  "theme_color": "#2C1F33",
+  "description": "Aplikasi pencatat keuangan offline suami istri yang simpel, elegan, dan anti-rempong.",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
