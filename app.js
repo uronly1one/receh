@@ -1,4 +1,5 @@
 (() => {
+  const APP_VERSION = 'ver1.1';
   const STORAGE_KEY = 'receh_pwa_data_v1';
 
   const DEFAULT_CATEGORIES = {
@@ -35,11 +36,7 @@
   };
 
   let state = loadState();
-  let formState = {
-    type: 'expense',
-    actor: 'Suami',
-    category: 'dapur'
-  };
+  let formState = { type: 'expense', actor: 'Suami', category: 'dapur' };
 
   function loadState() {
     try {
@@ -95,7 +92,7 @@
     return `${y}-${m}`;
   }
 
-  // Navigation & Collapsible Sidebar
+  // Navigation & Fixed Sidebar
   const sideRail = document.getElementById('sideRail');
   document.getElementById('railToggle').addEventListener('click', () => {
     sideRail.classList.toggle('expanded');
@@ -116,6 +113,7 @@
       report: 'LAPORAN & SYNC'
     };
     document.getElementById('pageTitle').textContent = titles[viewName] || 'RECEH';
+    window.scrollTo({ top: 0, behavior: 'instant' });
     renderAll();
   }
 
@@ -127,11 +125,18 @@
   document.getElementById('openWalletsTabBtn').addEventListener('click', () => switchView('wallets'));
   document.getElementById('seeAllHistoryBtn').addEventListener('click', () => switchView('report'));
 
-  // Render Dashboard (Hero Arc + 7-Day Strip)
+  // Prevent accidental long-press context menu
+  document.addEventListener('contextmenu', (e) => {
+    if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
+      e.preventDefault();
+    }
+  });
+
+  // Render Hero & 7-Day Strip
   function renderHeroAndStrip() {
     const now = new Date();
     const monthNames = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
-    document.getElementById('currentMonthLabel').textContent = `${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+    document.getElementById('currentMonthLabel').textContent = `${monthNames[now.getMonth()]} ${now.getFullYear()} • ${APP_VERSION}`;
     document.getElementById('headerGoalShort').textContent = formatShort(state.monthlyBudget);
 
     const totalBalance = state.wallets.reduce((sum, w) => sum + (Number(w.balance) || 0), 0);
@@ -139,37 +144,27 @@
 
     const currentMonth = getMonthKey(now);
     const todayKey = getTodayKey(now);
-
-    let monthExpense = 0;
-    let monthIncome = 0;
-    let todayExpense = 0;
+    let monthExpense = 0, monthIncome = 0, todayExpense = 0;
 
     state.transactions.forEach(tx => {
       if (tx.date.startsWith(currentMonth)) {
         if (tx.type === 'expense') monthExpense += tx.amount;
         if (tx.type === 'income') monthIncome += tx.amount;
       }
-      if (tx.date === todayKey && tx.type === 'expense') {
-        todayExpense += tx.amount;
-      }
+      if (tx.date === todayKey && tx.type === 'expense') todayExpense += tx.amount;
     });
 
     document.getElementById('todaySpentDisplay').textContent = formatRupiah(todayExpense);
     document.getElementById('monthIncomeDisplay').textContent = formatRupiah(monthIncome);
     document.getElementById('budgetSubDisplay').textContent = `Terpakai ${formatRupiah(monthExpense)} / ${formatRupiah(state.monthlyBudget)}`;
 
-    // Arc Calculation (270 deg = 330px of r=70 circumference ~440)
     const pct = state.monthlyBudget > 0 ? Math.min(100, Math.round((monthExpense / state.monthlyBudget) * 100)) : 0;
-    const arcLen = (pct / 100) * 330;
-    document.getElementById('budgetArcCircle').style.strokeDasharray = `${arcLen} 440`;
+    document.getElementById('budgetArcCircle').style.strokeDasharray = `${(pct / 100) * 330} 440`;
     document.getElementById('budgetPctDisplay').textContent = `${pct}%`;
 
     const moodEl = document.getElementById('walletMoodEmoji');
-    if (pct <= 55) moodEl.textContent = '😊';
-    else if (pct <= 85) moodEl.textContent = '😐';
-    else moodEl.textContent = '😟';
+    moodEl.textContent = pct <= 55 ? '😊' : (pct <= 85 ? '😐' : '😟');
 
-    // 7-Day Activity Strip
     const dayLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     const weekContainer = document.getElementById('weekDaysContainer');
     weekContainer.innerHTML = '';
@@ -180,15 +175,11 @@
       d.setDate(now.getDate() - i);
       const key = getTodayKey(d);
       const dayTxs = state.transactions.filter(t => t.date === key && t.type === 'expense');
-      const isToday = i === 0;
       if (dayTxs.length === 0) noSpendCount++;
-
       const node = document.createElement('div');
       node.className = 'day-node';
-      const statusClass = dayTxs.length > 0 ? 'has-tx' : 'no-spend';
-      const symbol = dayTxs.length > 0 ? '•' : '✓';
       node.innerHTML = `
-        <div class="day-ring ${statusClass} ${isToday ? 'today' : ''}">${symbol}</div>
+        <div class="day-ring ${dayTxs.length > 0 ? 'has-tx' : 'no-spend'} ${i === 0 ? 'today' : ''}">${dayTxs.length > 0 ? '•' : '✓'}</div>
         <span class="day-name">${dayLabels[d.getDay()]}</span>
       `;
       weekContainer.appendChild(node);
@@ -196,7 +187,7 @@
     document.getElementById('noSpendStreakBadge').textContent = `${noSpendCount} Hari Hemat`;
   }
 
-  // Smooth Animated Stacked Cards Renderer
+  // Smooth Wallet Stack
   function cycleWalletStack() {
     if (state.wallets.length <= 1) return;
     state.activeWalletIndex = (state.activeWalletIndex + 1) % state.wallets.length;
@@ -204,70 +195,56 @@
     renderWalletStacks();
   }
 
-  function renderStackInto(containerId, compact = false) {
+  function renderStackInto(containerId) {
     const container = document.getElementById(containerId);
     if (!container) return;
     container.innerHTML = '';
-
     const total = state.wallets.length;
-    if (total === 0) {
-      container.innerHTML = '<div class="empty-state">Belum ada dompet. Tambahkan dompet baru.</div>';
+    if (!total) {
+      container.innerHTML = '<div class="empty-state">Belum ada dompet.</div>';
       return;
     }
-
     const activeIdx = state.activeWalletIndex % total;
-
     state.wallets.forEach((wallet, idx) => {
-      // Relative position in circular stack
       const relPos = (idx - activeIdx + total) % total;
-      const posAttr = relPos <= 3 ? String(relPos) : 'hidden';
-
       const card = document.createElement('div');
       card.className = `stack-card ${wallet.theme || 'card-theme-gold'}`;
-      card.dataset.pos = posAttr;
+      card.dataset.pos = relPos <= 3 ? String(relPos) : 'hidden';
       card.innerHTML = `
         <div class="stack-card-top">
           <span class="stack-wallet-title">${wallet.name}</span>
           <span class="stack-owner-tag">${wallet.owner}</span>
         </div>
         <div class="stack-card-bottom">
-          <div>
-            <div class="stack-balance">${formatRupiah(wallet.balance)}</div>
-          </div>
+          <div class="stack-balance">${formatRupiah(wallet.balance)}</div>
           <span class="stack-hint">${relPos === 0 && total > 1 ? `Ketuk geser (${activeIdx + 1}/${total})` : ''}</span>
         </div>
       `;
-      card.addEventListener('click', () => cycleWalletStack());
+      card.addEventListener('click', cycleWalletStack);
       container.appendChild(card);
     });
   }
 
   function renderWalletStacks() {
-    renderStackInto('homeWalletStack', true);
-    renderStackInto('fullWalletStack', false);
-
-    // Update Active Wallet Detail in Wallets View
-    const total = state.wallets.length;
-    if (total > 0) {
-      const current = state.wallets[state.activeWalletIndex % total];
+    renderStackInto('homeWalletStack');
+    renderStackInto('fullWalletStack');
+    if (state.wallets.length) {
+      const current = state.wallets[state.activeWalletIndex % state.wallets.length];
       document.getElementById('selectedWalletName').textContent = current.name;
       document.getElementById('selectedWalletOwner').textContent = current.owner;
       document.getElementById('selectedWalletBalance').textContent = formatRupiah(current.balance);
     }
   }
 
-  // Record Form Setup
+  // Record Form
   function renderRecordForm() {
-    const walletSel = document.getElementById('txWalletSelect');
-    walletSel.innerHTML = state.wallets.map(w =>
+    document.getElementById('txWalletSelect').innerHTML = state.wallets.map(w =>
       `<option value="${w.id}">${w.name} (${w.owner}) — ${formatShort(w.balance)}</option>`
     ).join('');
 
     const catGrid = document.getElementById('categoryGrid');
     const cats = DEFAULT_CATEGORIES[formState.type];
-    if (!cats.some(c => c.id === formState.category)) {
-      formState.category = cats[0].id;
-    }
+    if (!cats.some(c => c.id === formState.category)) formState.category = cats[0].id;
 
     catGrid.innerHTML = cats.map(c => `
       <button type="button" class="cat-chip ${c.id === formState.category ? 'active' : ''}" data-cat="${c.id}">
@@ -301,14 +278,12 @@
     });
   });
 
-  // Oasis Quick Wheel Selection
   const amountInput = document.getElementById('txAmountInput');
   document.querySelectorAll('#amountWheel .wheel-item').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#amountWheel .wheel-item').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      const val = Number(btn.dataset.val);
-      amountInput.value = val.toLocaleString('id-ID');
+      amountInput.value = Number(btn.dataset.val).toLocaleString('id-ID');
     });
   });
 
@@ -319,25 +294,15 @@
   });
 
   document.getElementById('saveTxBtn').addEventListener('click', () => {
-    const rawDigits = amountInput.value.replace(/\D/g, '');
-    const amount = Number(rawDigits);
-    if (!amount || amount <= 0) {
-      showToast('Masukkan nominal yang valid dulu ya!');
-      return;
-    }
+    const amount = Number(amountInput.value.replace(/\D/g, ''));
+    if (!amount || amount <= 0) return showToast('Masukkan nominal dulu ya!');
+    const wallet = state.wallets.find(w => w.id === document.getElementById('txWalletSelect').value);
+    if (!wallet) return showToast('Pilih dompet dulu');
 
-    const walletId = document.getElementById('txWalletSelect').value;
-    const wallet = state.wallets.find(w => w.id === walletId);
-    if (!wallet) {
-      showToast('Pilih dompet terlebih dahulu');
-      return;
-    }
-
-    const note = document.getElementById('txNoteInput').value.trim();
     const catList = DEFAULT_CATEGORIES[formState.type];
     const catObj = catList.find(c => c.id === formState.category) || catList[0];
 
-    const tx = {
+    state.transactions.unshift({
       id: 'tx_' + Date.now(),
       date: getTodayKey(),
       timestamp: Date.now(),
@@ -349,48 +314,35 @@
       categoryId: catObj.id,
       categoryName: catObj.name,
       categoryIcon: catObj.icon,
-      note
-    };
+      note: document.getElementById('txNoteInput').value.trim()
+    });
 
-    if (formState.type === 'expense') {
-      wallet.balance = (Number(wallet.balance) || 0) - amount;
-    } else {
-      wallet.balance = (Number(wallet.balance) || 0) + amount;
-    }
-
-    state.transactions.unshift(tx);
+    wallet.balance = (Number(wallet.balance) || 0) + (formState.type === 'expense' ? -amount : amount);
     saveState();
-
     document.getElementById('txNoteInput').value = '';
     showToast(`Tersimpan (${formState.actor}: ${formatShort(amount)})!`);
     switchView('home');
   });
 
-  // Delete Transaction
   function deleteTransaction(txId) {
     const idx = state.transactions.findIndex(t => t.id === txId);
     if (idx === -1) return;
     const tx = state.transactions[idx];
     const wallet = state.wallets.find(w => w.id === tx.walletId);
-    if (wallet) {
-      if (tx.type === 'expense') wallet.balance += tx.amount;
-      else wallet.balance -= tx.amount;
-    }
+    if (wallet) wallet.balance += (tx.type === 'expense' ? tx.amount : -tx.amount);
     state.transactions.splice(idx, 1);
     saveState();
     renderAll();
     showToast('Transaksi dihapus & saldo dikembalikan');
   }
 
-  // Render Transaction Lists
   function renderTxList(containerId, list, allowDelete = false) {
     const container = document.getElementById(containerId);
     if (!container) return;
     if (!list.length) {
-      container.innerHTML = '<div class="empty-state">Belum ada catatan transaksi. Yuk mulai catat berdua!</div>';
+      container.innerHTML = '<div class="empty-state">Belum ada catatan transaksi.</div>';
       return;
     }
-
     container.innerHTML = list.map(tx => `
       <div class="tx-item">
         <div class="tx-left">
@@ -414,56 +366,39 @@
     }
   }
 
-  // Render Analytics
   function renderAnalytics() {
     const currentMonth = getMonthKey();
     const monthExpenses = state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(currentMonth));
     const totalExp = monthExpenses.reduce((s, t) => s + t.amount, 0);
 
-    // Couple Breakdown
-    const actors = ['Suami', 'Istri', 'Bersama'];
-    const coupleContainer = document.getElementById('coupleBreakdownContainer');
-    coupleContainer.innerHTML = actors.map(actor => {
+    document.getElementById('coupleBreakdownContainer').innerHTML = ['Suami', 'Istri', 'Bersama'].map(actor => {
       const sum = monthExpenses.filter(t => t.actor === actor).reduce((s, t) => s + t.amount, 0);
       const pct = totalExp > 0 ? Math.round((sum / totalExp) * 100) : 0;
       return `
         <div class="bar-row">
-          <div class="bar-meta">
-            <span><strong>${actor}</strong> (${pct}%)</span>
-            <span>${formatRupiah(sum)}</span>
-          </div>
+          <div class="bar-meta"><span><strong>${actor}</strong> (${pct}%)</span><span>${formatRupiah(sum)}</span></div>
           <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
         </div>
       `;
     }).join('');
 
-    // Category Breakdown
     const catMap = {};
-    monthExpenses.forEach(t => {
-      catMap[t.categoryName] = (catMap[t.categoryName] || 0) + t.amount;
-    });
-    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
-    const catContainer = document.getElementById('categoryBreakdownContainer');
-
-    if (!sortedCats.length) {
-      catContainer.innerHTML = '<div class="empty-state">Belum ada pengeluaran bulan ini.</div>';
-    } else {
-      catContainer.innerHTML = sortedCats.map(([name, sum]) => {
-        const pct = totalExp > 0 ? Math.round((sum / totalExp) * 100) : 0;
-        return `
-          <div class="bar-row">
-            <div class="bar-meta">
-              <span>${name} (${pct}%)</span>
-              <span>${formatRupiah(sum)}</span>
+    monthExpenses.forEach(t => { catMap[t.categoryName] = (catMap[t.categoryName] || 0) + t.amount; });
+    const sorted = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+    document.getElementById('categoryBreakdownContainer').innerHTML = sorted.length
+      ? sorted.map(([name, sum]) => {
+          const pct = totalExp > 0 ? Math.round((sum / totalExp) * 100) : 0;
+          return `
+            <div class="bar-row">
+              <div class="bar-meta"><span>${name} (${pct}%)</span><span>${formatRupiah(sum)}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
             </div>
-            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-          </div>
-        `;
-      }).join('');
-    }
+          `;
+        }).join('')
+      : '<div class="empty-state">Belum ada pengeluaran bulan ini.</div>';
   }
 
-  // Modal System (Budget Edit, Add Wallet, Adjust Wallet)
+  // Modal System
   const modalBackdrop = document.getElementById('modalBackdrop');
   const modalTitle = document.getElementById('modalTitle');
   const modalBody = document.getElementById('modalBody');
@@ -473,14 +408,70 @@
     modalBody.innerHTML = htmlContent;
     modalBackdrop.classList.add('open');
   }
-
-  function closeModal() {
-    modalBackdrop.classList.remove('open');
-  }
-
+  function closeModal() { modalBackdrop.classList.remove('open'); }
   document.getElementById('closeModalBtn').addEventListener('click', closeModal);
-  modalBackdrop.addEventListener('click', (e) => {
-    if (e.target === modalBackdrop) closeModal();
+  modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+
+  // 4. Tombol "!" Cek Update PWA
+  document.getElementById('checkUpdateBtn').addEventListener('click', () => {
+    openModal(`Cek Update (${APP_VERSION})`, `
+      <p class="muted-desc">Jika Anda baru saja meng-upload file revisi terbaru ke GitHub, tekan tombol di bawah untuk membersihkan cache lama dan memuat versi terbaru. <strong>Data catatan keuangan Anda tetap aman!</strong></p>
+      <div class="guide-step">
+        <strong>Versi Terpasang Saat Ini</strong>
+        <p>Receh ${APP_VERSION} (Mode Offline)</p>
+      </div>
+      <button class="primary-gold-btn" id="forceUpdateNowBtn">↻ Cek & Perbarui Sekarang</button>
+    `);
+
+    document.getElementById('forceUpdateNowBtn').addEventListener('click', async () => {
+      showToast('Memeriksa pembaruan...');
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            await reg.update();
+          }
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        showToast('Memuat ulang aplikasi...');
+        setTimeout(() => window.location.reload(true), 600);
+      } catch {
+        window.location.reload();
+      }
+    });
+  });
+
+  // 5. Tombol "?" Panduan & Cara Pakai Lengkap
+  document.getElementById('helpGuideBtn').addEventListener('click', () => {
+    openModal('Panduan Pakai Receh (?)', `
+      <div class="guide-list">
+        <div class="guide-step">
+          <strong>1. Cara Bedain Transaksi Suami & Istri</strong>
+          <p>Saat buka menu <b>Catat (＋)</b>, di bagian atas ada 3 tombol pilihan: <b>Suami</b>, <b>Istri</b>, atau <b>Bersama</b>. Cukup pilih siapa yang belanja sebelum tekan Simpan.</p>
+        </div>
+        <div class="guide-step">
+          <strong>2. Cara Cek Akun / Pengeluaran Sendiri</strong>
+          <p>• Buka menu <b>Laporan (⇄)</b> → ubah filter <i>Semua</i> di kanan atas menjadi <b>Suami</b> atau <b>Istri</b>.<br>• Buka menu <b>Analitik (◔)</b> untuk melihat perbandingan persentase Suami vs Istri vs Bersama.</p>
+        </div>
+        <div class="guide-step">
+          <strong>3. Cara Cek Dompet (Tumpukan Kartu)</strong>
+          <p>Buka menu <b>Dompet (◫)</b> atau bagian <i>Tumpukan Dompet</i> di Beranda. Ketuk kartunya untuk menggeser ke depan dan melihat saldo tiap rekening.</p>
+        </div>
+        <div class="guide-step">
+          <strong>4. Alur Pemakaian Sehari-hari</strong>
+          <p>① Atur target anggaran bulanan di tombol pojok kanan atas.<br>② Setiap jajan/belanja, tekan <b>＋ Catat</b> → pilih nominal cepat → pilih siapa → Simpan.<br>③ Akhir minggu/bulan, buka <b>Laporan (⇄)</b> → tekan <b>Salin Rekap ke WhatsApp</b> untuk kirim ke pasangan.</p>
+        </div>
+        <div class="guide-step">
+          <strong>5. Cara Update Jika Ada Revisi Baru</strong>
+          <p>Tekan tombol tanda seru <b>( ! )</b> di bagian atas lalu pilih <b>Cek & Perbarui Sekarang</b>. Data Anda tidak akan hilang.</p>
+        </div>
+      </div>
+      <button class="primary-gold-btn" id="closeGuideOkBtn">Mengerti, Tutup</button>
+    `);
+    document.getElementById('closeGuideOkBtn').addEventListener('click', closeModal);
   });
 
   document.getElementById('budgetEditBtn').addEventListener('click', () => {
@@ -491,13 +482,7 @@
     `);
     document.getElementById('saveBudgetModalBtn').addEventListener('click', () => {
       const val = Number(document.getElementById('modalBudgetInput').value);
-      if (val > 0) {
-        state.monthlyBudget = val;
-        saveState();
-        renderAll();
-        closeModal();
-        showToast('Target anggaran diperbarui!');
-      }
+      if (val > 0) { state.monthlyBudget = val; saveState(); renderAll(); closeModal(); showToast('Target anggaran diperbarui!'); }
     });
   });
 
@@ -520,13 +505,9 @@
       const owner = document.getElementById('newWalletOwner').value;
       const balance = Number(document.getElementById('newWalletBal').value) || 0;
       if (!name) return showToast('Nama dompet wajib diisi');
-      const theme = CARD_THEMES[state.wallets.length % CARD_THEMES.length];
-      state.wallets.push({ id: 'w_' + Date.now(), name, owner, balance, theme });
+      state.wallets.push({ id: 'w_' + Date.now(), name, owner, balance, theme: CARD_THEMES[state.wallets.length % CARD_THEMES.length] });
       state.activeWalletIndex = state.wallets.length - 1;
-      saveState();
-      renderAll();
-      closeModal();
-      showToast('Kartu dompet ditambahkan!');
+      saveState(); renderAll(); closeModal(); showToast('Kartu dompet ditambahkan!');
     });
   });
 
@@ -540,60 +521,43 @@
     `);
     document.getElementById('saveAdjBalBtn').addEventListener('click', () => {
       current.balance = Number(document.getElementById('adjBalInput').value) || 0;
-      saveState();
-      renderAll();
-      closeModal();
-      showToast('Saldo dompet disesuaikan!');
+      saveState(); renderAll(); closeModal(); showToast('Saldo dompet disesuaikan!');
     });
   });
 
   document.getElementById('deleteWalletBtn').addEventListener('click', () => {
-    if (state.wallets.length <= 1) {
-      return showToast('Minimal harus ada 1 dompet aktif');
-    }
-    const idx = state.activeWalletIndex % state.wallets.length;
-    state.wallets.splice(idx, 1);
+    if (state.wallets.length <= 1) return showToast('Minimal harus ada 1 dompet aktif');
+    state.wallets.splice(state.activeWalletIndex % state.wallets.length, 1);
     state.activeWalletIndex = 0;
-    saveState();
-    renderAll();
-    showToast('Kartu dompet dihapus');
+    saveState(); renderAll(); showToast('Kartu dompet dihapus');
   });
 
-  // WhatsApp Summary Copy & JSON Backup/Merge
   document.getElementById('copyWaReportBtn').addEventListener('click', async () => {
     const currentMonth = getMonthKey();
     const totalBal = state.wallets.reduce((s, w) => s + w.balance, 0);
     const mExp = state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(currentMonth)).reduce((s, t) => s + t.amount, 0);
     const mInc = state.transactions.filter(t => t.type === 'income' && t.date.startsWith(currentMonth)).reduce((s, t) => s + t.amount, 0);
-
     const text = [
       `✦ *REKAP RECEH BERDUA (${currentMonth})* ✦`,
       `💰 Total Saldo: *${formatRupiah(totalBal)}*`,
-      `📥 Pemasukan Bulan Ini: ${formatRupiah(mInc)}`,
-      `📤 Pengeluaran Bulan Ini: ${formatRupiah(mExp)}`,
+      `📥 Pemasukan: ${formatRupiah(mInc)}`,
+      `📤 Pengeluaran: ${formatRupiah(mExp)}`,
       `🎯 Target Anggaran: ${formatRupiah(state.monthlyBudget)}`,
       ``,
       `*Rincian Dompet:*`,
       ...state.wallets.map(w => `• ${w.name} (${w.owner}): ${formatRupiah(w.balance)}`),
       ``,
-      `_Dicatat offline via Aplikasi Receh_`
+      `_Dicatat offline via Aplikasi Receh ${APP_VERSION}_`
     ].join('\n');
-
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast('Rekap disalin! Siap paste ke WhatsApp');
-    } catch {
-      showToast('Gagal menyalin otomatis');
-    }
+    try { await navigator.clipboard.writeText(text); showToast('Rekap disalin! Siap paste ke WA'); }
+    catch { showToast('Gagal menyalin otomatis'); }
   });
 
   document.getElementById('exportJsonBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `receh-backup-${getTodayKey()}.json`;
-    a.click();
+    a.href = url; a.download = `receh-backup-${getTodayKey()}.json`; a.click();
     URL.revokeObjectURL(url);
     showToast('File cadangan .JSON diunduh!');
   });
@@ -606,22 +570,14 @@
       try {
         const imported = JSON.parse(reader.result);
         if (!Array.isArray(imported.transactions)) throw new Error('Invalid');
-        // Merge unique transactions by ID so husband & wife records combine cleanly
         const existingIds = new Set(state.transactions.map(t => t.id));
         let addedCount = 0;
         imported.transactions.forEach(tx => {
-          if (!existingIds.has(tx.id)) {
-            state.transactions.push(tx);
-            addedCount++;
-          }
+          if (!existingIds.has(tx.id)) { state.transactions.push(tx); addedCount++; }
         });
         state.transactions.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        saveState();
-        renderAll();
-        showToast(`Berhasil gabung ${addedCount} transaksi baru!`);
-      } catch {
-        showToast('Format file JSON tidak valid');
-      }
+        saveState(); renderAll(); showToast(`Berhasil gabung ${addedCount} transaksi baru!`);
+      } catch { showToast('Format file JSON tidak valid'); }
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -634,11 +590,8 @@
     renderWalletStacks();
     renderRecordForm();
     renderTxList('recentTxList', state.transactions.slice(0, 5), false);
-
     const filterActor = document.getElementById('filterActorSelect').value;
-    const filtered = filterActor === 'ALL'
-      ? state.transactions
-      : state.transactions.filter(t => t.actor === filterActor);
+    const filtered = filterActor === 'ALL' ? state.transactions : state.transactions.filter(t => t.actor === filterActor);
     renderTxList('fullTxList', filtered, true);
     renderAnalytics();
   }

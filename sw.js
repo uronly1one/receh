@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receh-pwa-ver1.0';
+const CACHE_NAME = 'receh-pwa-ver1.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -43,4 +43,10 @@ self.addEventListener('fetch', (event) => {
         .catch(() => caches.match('./index.html'));
     })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });

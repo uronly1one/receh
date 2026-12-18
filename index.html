@@ -13,15 +13,8 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <!-- Ambient Background Orbs (Frosted/Clear/Blur depth) -->
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-  </div>
-
   <div class="app-shell" id="appShell">
-    <!-- Collapsible Floating Sidebar Rail (Reference: Leaf Sidebar) -->
+    <!-- Fixed Left Sidebar Rail (Benar-benar diam saat layar di-scroll) -->
     <aside class="side-rail" id="sideRail" aria-label="Navigasi Utama">
       <button class="rail-brand" id="railToggle" title="Perluas / Kecilkan Menu">
         <span class="brand-emblem">✦</span>
@@ -61,23 +54,23 @@
 
     <!-- Main Content Viewport -->
     <main class="main-stage" id="mainStage">
-      <!-- Top Minimal Header -->
-      <header class="top-bar">
-        <div>
+      <!-- Sticky Top Header with ! (Cek Update) and ? (Panduan/Bantuan) -->
+      <header class="top-bar sticky-header">
+        <div class="header-left">
           <span class="eyebrow" id="currentMonthLabel">DESEMBER 2026</span>
           <h1 class="page-title" id="pageTitle">RECEH BERDUA</h1>
         </div>
         <div class="top-actions">
+          <button class="icon-circle-btn" id="checkUpdateBtn" title="Cek Update Aplikasi" aria-label="Cek Update">!</button>
+          <button class="icon-circle-btn" id="helpGuideBtn" title="Panduan & Cara Pakai" aria-label="Bantuan">?</button>
           <button class="glass-chip" id="budgetEditBtn" title="Atur Batas Anggaran Bulanan">
-            <span>Target</span>
             <strong id="headerGoalShort">5 Jt</strong>
           </button>
         </div>
       </header>
 
-      <!-- VIEW 1: BERANDA (Arc Progress + 7-Day Strip + Stacked Wallets + Recent) -->
+      <!-- VIEW 1: BERANDA -->
       <section class="view active" id="view-home">
-        <!-- Hero Arc Card (Inspired by Steps & Oasis Drink Tracker) -->
         <div class="glass-card hero-arc-card">
           <div class="hero-left">
             <div class="hero-stat-block">
@@ -120,7 +113,6 @@
           </div>
         </div>
 
-        <!-- 7-Day Activity Strip (Inspired by Mon-Sun Steps Tracker) -->
         <div class="glass-card week-strip-card">
           <div class="strip-header">
             <span class="strip-title">Jejak 7 Hari Terakhir</span>
@@ -132,14 +124,12 @@
           </button>
         </div>
 
-        <!-- Stacked Wallet Cards Preview (Smooth Card Stack) -->
         <div class="section-head">
           <h2>Tumpukan Dompet</h2>
           <button class="text-link" id="openWalletsTabBtn">Kelola →</button>
         </div>
         <div class="wallet-stack-container" id="homeWalletStack" title="Ketuk kartu untuk menggeser tumpukan"></div>
 
-        <!-- Recent Transactions -->
         <div class="section-head">
           <h2>Transaksi Terakhir</h2>
           <button class="text-link" id="seeAllHistoryBtn">Semua →</button>
@@ -147,16 +137,14 @@
         <div class="tx-list" id="recentTxList"></div>
       </section>
 
-      <!-- VIEW 2: CATAT KILAT (Inspired by Oasis Scroll Wheel + Couple Switch) -->
+      <!-- VIEW 2: CATAT KILAT -->
       <section class="view" id="view-record">
         <div class="glass-card record-card">
-          <!-- Type Toggle -->
           <div class="segmented-control" id="txTypeControl">
             <button type="button" class="seg-btn active" data-type="expense">Pengeluaran</button>
             <button type="button" class="seg-btn" data-type="income">Pemasukan</button>
           </div>
 
-          <!-- Who Switch (Suami / Istri / Bersama) -->
           <div class="actor-selector">
             <span class="field-label">Siapa yang transaksi?</span>
             <div class="actor-pills" id="actorPills">
@@ -166,7 +154,6 @@
             </div>
           </div>
 
-          <!-- Oasis-Style Quick Amount Wheel -->
           <div class="wheel-section">
             <span class="field-label">Pilih Nominal Cepat (Ribu)</span>
             <div class="amount-wheel" id="amountWheel">
@@ -180,42 +167,37 @@
             <div class="wheel-unit">ribu rupiah (atau ketik bebas di bawah)</div>
           </div>
 
-          <!-- Custom Amount Input -->
           <div class="amount-input-box">
             <span class="currency-prefix">Rp</span>
             <input type="text" inputmode="numeric" id="txAmountInput" placeholder="25.000" value="25.000" />
           </div>
 
-          <!-- Wallet Picker -->
           <div class="form-row">
             <label class="field-label" for="txWalletSelect">Sumber Dompet</label>
             <select id="txWalletSelect" class="glass-select"></select>
           </div>
 
-          <!-- Category Grid -->
           <div class="form-row">
             <span class="field-label">Kategori</span>
             <div class="category-grid" id="categoryGrid"></div>
           </div>
 
-          <!-- Short Note -->
           <div class="form-row">
             <input type="text" id="txNoteInput" class="glass-input" placeholder="Catatan singkat (opsional, misal: Beli sayur & lauk)" />
           </div>
 
-          <!-- Submit CTA -->
           <button type="button" class="primary-gold-btn" id="saveTxBtn">
             <span>＋ Simpan Catatan</span>
           </button>
         </div>
       </section>
 
-      <!-- VIEW 3: DOMPET (Interactive Smooth Card Stack + Add/Edit Wallet) -->
+      <!-- VIEW 3: DOMPET -->
       <section class="view" id="view-wallets">
         <div class="glass-card info-banner">
           <div>
             <strong>Tumpukan Kartu Dompet</strong>
-            <p>Ketuk kartu di belakang untuk membawa ke depan, atau geser untuk melihat semua saldo tanpa memenuhi layar.</p>
+            <p>Ketuk kartu untuk menggeser ke depan & melihat saldo masing-masing.</p>
           </div>
           <button class="glass-chip" id="addWalletModalBtn">＋ Dompet</button>
         </div>
@@ -236,7 +218,7 @@
         </div>
       </section>
 
-      <!-- VIEW 4: ANALITIK (Suami vs Istri + Kategori) -->
+      <!-- VIEW 4: ANALITIK -->
       <section class="view" id="view-analyze">
         <div class="glass-card">
           <span class="stat-caption">Porsi Pengeluaran Bulan Ini</span>
@@ -256,7 +238,7 @@
         <div class="glass-card sync-card">
           <span class="stat-caption">Mode Offline & Kolaborasi Pasangan</span>
           <h2 class="card-heading">Kirim Rekap & Gabung Data</h2>
-          <p class="muted-desc">Semua data tersimpan 100% di memori HP ini. Gunakan tombol di bawah untuk kirim rekap ke WhatsApp pasangan atau gabungkan file cadangan antar HP.</p>
+          <p class="muted-desc">Semua data tersimpan 100% di memori HP ini. Kirim rekap ke WhatsApp pasangan atau gabungkan file cadangan antar HP.</p>
 
           <div class="sync-actions-grid">
             <button class="primary-gold-btn" id="copyWaReportBtn">
@@ -286,7 +268,7 @@
     </main>
   </div>
 
-  <!-- Frosted Modal for Budget / New Wallet -->
+  <!-- Modal -->
   <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
     <div class="glass-modal" id="modalCard">
       <div class="modal-head">
@@ -297,14 +279,16 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
+  <!-- Toast -->
   <div class="toast" id="toastMsg">Tersimpan!</div>
 
   <script src="./app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          window.__recehSWReg = reg;
+        }).catch(() => {});
       });
     }
   </script>
